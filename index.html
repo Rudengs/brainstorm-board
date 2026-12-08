@@ -272,18 +272,23 @@ function up(e){
     if(t&&t.dataset.id!==d.from){addLink(d.from,t.dataset.id);render();return}
     const A=box(d.from);if(!t&&A&&Math.hypot(d.x-(A.x+A.w/2),d.y-(A.y+A.h/2))>Math.max(A.w,A.h)/2+60){const p=snap();const src=S.notes.find(n=>n.id===d.from);const n={id:uid('n'),x:Math.round(d.x-NW/2),y:Math.round(d.y-NH/2),c:src?src.c:nextColor,t:'',v:0};S.notes.push(n);S.links.push({id:uid('l'),a:d.from,b:n.id,ar:true,ds:false});sel=n.id;commit(p);render();startEdit(n.id);return}
     drawLines();placeTool();return}
+  if(!d.moved&&d.t!=='rz'&&tap(d,e))return;
+  if(d.moved)lastTap=null;
   if(d.t==='pan'){if(!d.moved&&sel){sel=null;markSel()}return}
   if(d.moved){commit(d.p);render()}else markSel();
 }
 board.addEventListener('pointerup',up);board.addEventListener('pointercancel',up);
 board.addEventListener('lostpointercapture',e=>{if(drag)up(e);else ptrs.delete(e.pointerId)});
 board.addEventListener('dragstart',e=>e.preventDefault());
-board.addEventListener('dblclick',e=>{
-  if(e.target.closest('#tool,.foot,#st'))return;
-  const el=e.target.closest('.note,.zone');
-  if(el&&(el.classList.contains('note')||e.target.classList.contains('zh'))){sel=el.dataset.id;startEdit(el.dataset.id);return}
-  const w=toWorld(e.clientX,e.clientY);addNote(w.x,w.y);
-});
+/* double-click / double-tap is detected here, since pointer capture sends the browser's own dblclick to the board */
+let lastTap=null;
+function tap(d,e){
+  const id=d.t==='pan'?'':d.id,now=performance.now();
+  const dbl=lastTap&&now-lastTap.t<450&&lastTap.id===id&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<14;
+  lastTap=dbl?null:{t:now,id,x:e.clientX,y:e.clientY};if(!dbl)return false;
+  if(id){sel=id;markSel();startEdit(id)}else{const w=toWorld(e.clientX,e.clientY);addNote(w.x,w.y)}
+  return true;
+}
 board.addEventListener('wheel',e=>{if(e.target.closest('#tool'))return;e.preventDefault();const k=e.deltaMode===1?33:e.deltaMode===2?400:1;if(e.shiftKey&&!e.ctrlKey){view.x-=(e.deltaX||e.deltaY)*k;view.y-=e.deltaX?e.deltaY*k:0;apply();return}const dy=Math.max(-120,Math.min(120,e.deltaY*k));zoomAt(Math.exp(-dy*(e.ctrlKey?.01:.0022)),e.clientX,e.clientY)},{passive:false});
 
 tool.addEventListener('pointerdown',e=>e.preventDefault());
